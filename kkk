@@ -1,0 +1,997 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>28-masala: Kubikning pastdan yuqoriga yurishi</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Three.js & OrbitControls (r128) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    /* Custom subtle scrollbar for the side panel */
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 9999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(234, 179, 8, 0.45); }
+      50% { box-shadow: 0 0 0 8px rgba(234, 179, 8, 0); }
+    }
+    .target-pulse {
+      animation: pulseGlow 1.8s infinite;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col overflow-x-hidden">
+
+  <!-- Top Header -->
+  <header class="bg-white border-b border-slate-200 px-4 sm:px-6 py-3 shadow-sm z-10">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-extrabold text-lg shadow-sm">
+          28
+        </div>
+        <div>
+          <h1 class="text-base sm:text-xl font-bold text-slate-900 leading-tight">
+            28-masala: Kubikning pastdan yuqoriga yurishi
+          </h1>
+          <p class="text-xs sm:text-sm text-slate-500">
+            Qaysi raqamli katakchada <span class="font-bold text-indigo-600">4</span> raqami yozilgan?
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <span id="stepBadge" class="px-3 py-1.5 rounded-full bg-indigo-50 text-indigo-700 font-semibold text-xs sm:text-sm border border-indigo-200">
+          Qadam: 0 / 8
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-4 flex flex-col lg:flex-row gap-4 min-h-0">
+
+    <!-- 3D Viewport Container -->
+    <section class="relative flex-1 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden min-h-[380px] sm:min-h-[480px] lg:min-h-[600px] flex flex-col">
+      <!-- Floating Camera & Visual Controls -->
+      <div class="absolute top-3 left-3 z-10 flex flex-wrap gap-2">
+        <button id="btnView3D" type="button" class="px-3 py-2 rounded-xl bg-white/95 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 text-xs sm:text-sm font-semibold border border-slate-200 shadow-sm transition active:scale-95">
+          3D ko'rinish
+        </button>
+        <button id="btnViewTop" type="button" class="px-3 py-2 rounded-xl bg-white/95 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 text-xs sm:text-sm font-semibold border border-slate-200 shadow-sm transition active:scale-95">
+          Tepadan
+        </button>
+        <button id="btnTransparent" type="button" aria-pressed="false" class="px-3 py-2 rounded-xl bg-white/95 hover:bg-amber-50 text-slate-700 text-xs sm:text-sm font-semibold border border-slate-200 shadow-sm transition active:scale-95 flex items-center gap-1.5">
+          <span id="transparentDot" class="w-2.5 h-2.5 rounded-full bg-slate-300 transition"></span>
+          Shaffof kubik
+        </button>
+      </div>
+
+      <!-- Floating Hint -->
+      <div class="absolute bottom-3 left-3 z-10 pointer-events-none hidden sm:block">
+        <div class="px-3 py-1.5 rounded-xl bg-white/85 backdrop-blur-sm border border-slate-200 text-xs text-slate-500 shadow-sm">
+          Sichqoncha bilan aylantiring • G'ildirakcha bilan yaqinlashtiring
+        </div>
+      </div>
+
+      <!-- Three.js Canvas Mount -->
+      <div id="canvasContainer" class="w-full h-full flex-1 cursor-grab active:cursor-grabbing"></div>
+    </section>
+
+    <!-- Right Control & Info Panel -->
+    <aside class="w-full lg:w-96 flex flex-col gap-3.5 lg:max-h-[calc(100vh-110px)] lg:overflow-y-auto custom-scroll pr-0.5">
+
+      <!-- Target Answer Banner (Hidden until Step 3 is reached) -->
+      <div id="answerBanner" class="hidden rounded-2xl bg-emerald-50 border-2 border-emerald-400 p-3.5 shadow-sm target-pulse">
+        <div class="flex items-start gap-2.5">
+          <div class="w-8 h-8 rounded-full bg-emerald-500 text-white flex items-center justify-center shrink-0 font-bold text-base">
+            ✓
+          </div>
+          <div>
+            <p class="text-sm font-bold text-emerald-900">
+              Topildi! 6-raqamli (sariq) katakchada 4 raqami yozilgan.
+            </p>
+            <p class="text-xs text-emerald-700 mt-0.5">
+              Kubik 3-qadamda 6-katakchaga 4 nuqtali tomoni bilan tushdi.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Playback Controls Card -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">
+          Boshqaruv paneli
+        </h2>
+
+        <div class="grid grid-cols-2 gap-2 mb-3">
+          <button id="btnPrev" type="button" class="px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 disabled:opacity-40 disabled:cursor-not-allowed text-slate-800 font-semibold text-sm transition active:scale-95">
+            ← Oldingi qadam
+          </button>
+          <button id="btnNext" type="button" class="px-3 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 disabled:cursor-not-allowed text-white font-semibold text-sm shadow-sm transition active:scale-95">
+            Keyingi qadam →
+          </button>
+          <button id="btnPlay" type="button" class="px-3 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm shadow-sm transition active:scale-95">
+            ▶ Ijro etish
+          </button>
+          <button id="btnReset" type="button" class="px-3 py-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-semibold text-sm transition active:scale-95">
+            ↺ Qayta boshlash
+          </button>
+        </div>
+
+        <!-- Speed Selector -->
+        <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
+          <span class="text-xs font-semibold text-slate-500">Tezlik:</span>
+          <div class="inline-flex rounded-xl bg-slate-100 p-1 gap-1" role="group" aria-label="Animatsiya tezligi">
+            <button type="button" data-speed="slow" class="speed-btn px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition">
+              Sekin
+            </button>
+            <button type="button" data-speed="medium" class="speed-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-white text-indigo-700 shadow-sm transition">
+              O'rtacha
+            </button>
+            <button type="button" data-speed="fast" class="speed-btn px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition">
+              Tez
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Live Die Face Indicator (Joriy holat) -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400">
+            Joriy holat (Kubik tomonlari)
+          </h2>
+          <span id="currentCellLabel" class="text-xs font-bold text-indigo-600 bg-indigo-50 px-2.5 py-0.5 rounded-full">
+            Boshlanish (1 nuqta)
+          </span>
+        </div>
+
+        <!-- Mini Cross / Net Diagram -->
+        <div class="grid grid-cols-3 gap-2 max-w-[260px] mx-auto text-center">
+          <!-- Row 1: Back (-Z) -->
+          <div></div>
+          <div class="rounded-xl bg-slate-50 border border-slate-200 p-2 flex flex-col items-center">
+            <span class="text-[10px] font-semibold text-slate-400">Orqada (-Z)</span>
+            <span id="faceBack" class="text-lg font-extrabold text-slate-800 leading-tight">4</span>
+          </div>
+          <div></div>
+
+          <!-- Row 2: Left (-X), Top (+Y), Right (+X) -->
+          <div class="rounded-xl bg-slate-50 border border-slate-200 p-2 flex flex-col items-center">
+            <span class="text-[10px] font-semibold text-slate-400">Chapda</span>
+            <span id="faceLeft" class="text-lg font-extrabold text-slate-800 leading-tight">5</span>
+          </div>
+          <div class="rounded-xl bg-indigo-50 border border-indigo-200 p-2 flex flex-col items-center">
+            <span class="text-[10px] font-semibold text-indigo-500">Tepada</span>
+            <span id="faceTop" class="text-lg font-extrabold text-indigo-700 leading-tight">6</span>
+          </div>
+          <div class="rounded-xl bg-slate-50 border border-slate-200 p-2 flex flex-col items-center">
+            <span class="text-[10px] font-semibold text-slate-400">O'ngda</span>
+            <span id="faceRight" class="text-lg font-extrabold text-slate-800 leading-tight">2</span>
+          </div>
+
+          <!-- Row 3: Front (+Z) -->
+          <div></div>
+          <div class="rounded-xl bg-slate-50 border border-slate-200 p-2 flex flex-col items-center">
+            <span class="text-[10px] font-semibold text-slate-400">Oldinda (+Z)</span>
+            <span id="faceFront" class="text-lg font-extrabold text-slate-800 leading-tight">3</span>
+          </div>
+          <div></div>
+
+          <!-- Row 4: Bottom (-Y) Highlighted -->
+          <div class="col-span-3 mt-1">
+            <div class="rounded-xl bg-amber-50 border-2 border-amber-400 px-3 py-2 flex items-center justify-between shadow-sm">
+              <div class="text-left">
+                <span class="block text-[11px] font-bold uppercase tracking-wide text-amber-700">Pastda (Katakchaga tushgan)</span>
+                <span class="text-xs text-amber-600">Yoziladigan raqam</span>
+              </div>
+              <span id="faceBottom" class="w-10 h-10 rounded-xl bg-amber-400 text-amber-950 font-black text-2xl flex items-center justify-center shadow-inner">
+                1
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Step Tracker / Imprint Log -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2.5">
+          Bosib o'tilgan katakchalar jadvali
+        </h2>
+        <div class="overflow-hidden rounded-xl border border-slate-200">
+          <table class="w-full text-xs text-left">
+            <thead class="bg-slate-50 text-slate-500 border-b border-slate-200">
+              <tr>
+                <th class="py-2 px-2.5 font-semibold">Qadam</th>
+                <th class="py-2 px-2.5 font-semibold">Katakcha</th>
+                <th class="py-2 px-2.5 font-semibold text-right">Pastki tomon</th>
+              </tr>
+            </thead>
+            <tbody id="logTableBody" class="divide-y divide-slate-100">
+              <!-- Populated dynamically -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </aside>
+  </main>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // 1. MATHEMATICAL & GRID SPECIFICATION
+      // =========================================================================
+      // 4x4 Grid: col 0..3 (left-to-right, +X), row 0..3 (top-to-bottom, +Z)
+      const CELL_DEFS = [
+        { col: 3, row: 0, label: '1', name: '1-katakcha (kulrang)', color: '#a0a0a0', textColor: '#111827', initialDots: null },
+        { col: 3, row: 1, label: '2', name: '2-katakcha (pushti)',  color: '#f48fb1', textColor: '#111827', initialDots: null },
+        { col: 2, row: 1, label: '3', name: '3-katakcha (havorang)',color: '#7dd3fc', textColor: '#111827', initialDots: null },
+        { col: 1, row: 1, label: '4', name: '4-katakcha (yashil)',  color: '#15803d', textColor: '#ffffff', initialDots: null },
+        { col: 0, row: 1, label: '5', name: '5-katakcha (qizil)',   color: '#ef4444', textColor: '#ffffff', initialDots: null },
+        { col: 0, row: 2, label: '6', name: '6-katakcha (sariq)',   color: '#facc15', textColor: '#111827', initialDots: null, isTarget: true },
+        { col: 0, row: 3, label: '7', name: '7-katakcha (oq)',      color: '#ffffff', textColor: '#111827', initialDots: null },
+        { col: 1, row: 3, label: '',  name: '5 nuqtali katakcha',   color: '#ffffff', textColor: '#111827', initialDots: 5 },
+        { col: 2, row: 3, label: '',  name: 'Boshlanish (1 nuqta)', color: '#ffffff', textColor: '#111827', initialDots: 1 }
+      ];
+
+      // Path from bottom to top (9 positions, 8 rolls)
+      const PATH = [
+        { col: 2, row: 3, expectedBottom: 1, dirText: 'Boshlanish' },
+        { col: 1, row: 3, expectedBottom: 5, dirText: 'Chapga' },
+        { col: 0, row: 3, expectedBottom: 6, dirText: 'Chapga' },
+        { col: 0, row: 2, expectedBottom: 4, dirText: 'Yuqoriga', isTarget: true },
+        { col: 0, row: 1, expectedBottom: 1, dirText: 'Yuqoriga' },
+        { col: 1, row: 1, expectedBottom: 5, dirText: "O'ngga" },
+        { col: 2, row: 1, expectedBottom: 6, dirText: "O'ngga" },
+        { col: 3, row: 1, expectedBottom: 2, dirText: "O'ngga" },
+        { col: 3, row: 0, expectedBottom: 3, dirText: 'Yuqoriga' }
+      ];
+
+      // Convert grid (col, row) to Three.js world (x, z)
+      function gridToWorld(col, row) {
+        return {
+          x: col - 1.5,
+          z: row - 1.5
+        };
+      }
+
+      function getCellDef(col, row) {
+        return CELL_DEFS.find(c => c.col === col && c.row === row);
+      }
+
+      // =========================================================================
+      // 2. PRECOMPUTE EXACT DIE ORIENTATIONS & FACE STATES FOR EVERY STEP
+      // =========================================================================
+      // BoxGeometry face order: [0: +X (Right=2), 1: -X (Left=5), 2: +Y (Top=6), 3: -Y (Bottom=1), 4: +Z (Front=3), 5: -Z (Back=4)]
+      const INITIAL_FACES = {
+        right: 2,  // +X
+        left: 5,   // -X
+        top: 6,    // +Y
+        bottom: 1, // -Y
+        front: 3,  // +Z
+        back: 4    // -Z
+      };
+
+      const STEP_QUATERNIONS = [];
+      const STEP_FACES = [];
+
+      function getRollAxisAndAngle(dx, dz) {
+        // Right-hand rule in Three.js (+X right, +Y up, +Z front):
+        // Roll Left  (dx = -1): rotate around +Z by +90 deg
+        // Roll Right (dx = +1): rotate around +Z by -90 deg
+        // Roll Up    (dz = -1): rotate around +X by -90 deg
+        // Roll Down  (dz = +1): rotate around +X by +90 deg
+        if (dx === -1) return { axis: new THREE.Vector3(0, 0, 1), angle: Math.PI / 2 };
+        if (dx === 1)  return { axis: new THREE.Vector3(0, 0, 1), angle: -Math.PI / 2 };
+        if (dz === -1) return { axis: new THREE.Vector3(1, 0, 0), angle: -Math.PI / 2 };
+        if (dz === 1)  return { axis: new THREE.Vector3(1, 0, 0), angle: Math.PI / 2 };
+        return { axis: new THREE.Vector3(0, 1, 0), angle: 0 };
+      }
+
+      function computeFacesFromQuaternion(q) {
+        // Local normals of the 6 faces and their pip values
+        const localFaces = [
+          { normal: new THREE.Vector3(1, 0, 0),  val: INITIAL_FACES.right },
+          { normal: new THREE.Vector3(-1, 0, 0), val: INITIAL_FACES.left },
+          { normal: new THREE.Vector3(0, 1, 0),  val: INITIAL_FACES.top },
+          { normal: new THREE.Vector3(0, -1, 0), val: INITIAL_FACES.bottom },
+          { normal: new THREE.Vector3(0, 0, 1),  val: INITIAL_FACES.front },
+          { normal: new THREE.Vector3(0, 0, -1), val: INITIAL_FACES.back }
+        ];
+        const result = {};
+        for (const f of localFaces) {
+          const wn = f.normal.clone().applyQuaternion(q);
+          const x = Math.round(wn.x);
+          const y = Math.round(wn.y);
+          const z = Math.round(wn.z);
+          if (x === 1)  result.right = f.val;
+          if (x === -1) result.left = f.val;
+          if (y === 1)  result.top = f.val;
+          if (y === -1) result.bottom = f.val;
+          if (z === 1)  result.front = f.val;
+          if (z === -1) result.back = f.val;
+        }
+        return result;
+      }
+
+      // Build exact quaternions for steps 0..8
+      (function precomputeSteps() {
+        let q = new THREE.Quaternion(); // identity at Step 0
+        STEP_QUATERNIONS.push(q.clone());
+        STEP_FACES.push(computeFacesFromQuaternion(q));
+
+        for (let i = 1; i < PATH.length; i++) {
+          const dx = PATH[i].col - PATH[i - 1].col;
+          const dz = PATH[i].row - PATH[i - 1].row;
+          const { axis, angle } = getRollAxisAndAngle(dx, dz);
+          const dq = new THREE.Quaternion().setFromAxisAngle(axis, angle);
+          q = dq.multiply(q).normalize();
+          STEP_QUATERNIONS.push(q.clone());
+          STEP_FACES.push(computeFacesFromQuaternion(q));
+        }
+      })();
+
+      // =========================================================================
+      // 3. CANVAS TEXTURE GENERATORS (DIE FACES & BOARD TILES)
+      // =========================================================================
+      function drawPips(ctx, count, cx, cy, size, color = '#111827') {
+        const r = size * 0.105;
+        const offset = size * 0.27;
+        const positions = {
+          1: [[0, 0]],
+          2: [[-offset, -offset], [offset, offset]],
+          3: [[-offset, -offset], [0, 0], [offset, offset]],
+          4: [[-offset, -offset], [offset, -offset], [-offset, offset], [offset, offset]],
+          5: [[-offset, -offset], [offset, -offset], [0, 0], [-offset, offset], [offset, offset]],
+          6: [[-offset, -offset], [offset, -offset], [-offset, 0], [offset, 0], [-offset, offset], [offset, offset]]
+        };
+        ctx.fillStyle = color;
+        for (const [px, py] of (positions[count] || [])) {
+          ctx.beginPath();
+          ctx.arc(cx + px, cy + py, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      function createDieFaceTexture(pipCount) {
+        const size = 256;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+
+        // Crisp white face with subtle rounded inner border
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, size, size);
+
+        // Outer subtle edge shading
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 10;
+        ctx.strokeRect(5, 5, size - 10, size - 10);
+
+        // Inner rounded border
+        const pad = 18;
+        const rad = 26;
+        ctx.beginPath();
+        ctx.moveTo(pad + rad, pad);
+        ctx.lineTo(size - pad - rad, pad);
+        ctx.quadraticCurveTo(size - pad, pad, size - pad, pad + rad);
+        ctx.lineTo(size - pad, size - pad - rad);
+        ctx.quadraticCurveTo(size - pad, size - pad, size - pad - rad, size - pad);
+        ctx.lineTo(pad + rad, size - pad);
+        ctx.quadraticCurveTo(pad, size - pad, pad, size - pad - rad);
+        ctx.lineTo(pad, pad + rad);
+        ctx.quadraticCurveTo(pad, pad, pad + rad, pad);
+        ctx.closePath();
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 4;
+        ctx.stroke();
+
+        // Draw pips
+        drawPips(ctx, pipCount, size / 2, size / 2, size * 0.78, '#0f172a');
+
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.anisotropy = 4;
+        return tex;
+      }
+
+      function drawCellCanvas(canvas, cellDef, stampedDots, isTargetReached) {
+        const size = canvas.width;
+        const ctx = canvas.getContext('2d');
+
+        // Fill background
+        ctx.fillStyle = cellDef.color;
+        ctx.fillRect(0, 0, size, size);
+
+        // Crisp dark border
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 10;
+        ctx.strokeRect(5, 5, size - 10, size - 10);
+
+        // Golden inner highlight if this is the target cell and reached
+        if (cellDef.isTarget && isTargetReached) {
+          ctx.strokeStyle = '#d97706';
+          ctx.lineWidth = 12;
+          ctx.strokeRect(16, 16, size - 32, size - 32);
+        }
+
+        // If it's one of the two initial dot cells (no 1-7 label)
+        if (cellDef.initialDots !== null) {
+          drawPips(ctx, cellDef.initialDots, size / 2, size / 2, size * 0.72, '#111827');
+          return;
+        }
+
+        // For numbered cells 1..7
+        if (stampedDots !== null) {
+          // Keep cell label clearly visible in top-left corner
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+          ctx.beginPath();
+          ctx.roundRect ? ctx.roundRect(18, 18, 56, 56, 12) : ctx.rect(18, 18, 56, 56);
+          ctx.fill();
+
+          ctx.fillStyle = '#ffffff';
+          ctx.font = '800 34px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(cellDef.label, 46, 48);
+
+          // Draw a crisp white die-imprint badge in the center/bottom-right
+          const boxSize = 136;
+          const bx = size / 2 - boxSize / 2 + 12;
+          const by = size / 2 - boxSize / 2 + 14;
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
+          ctx.strokeStyle = cellDef.isTarget ? '#b45309' : '#334155';
+          ctx.lineWidth = cellDef.isTarget ? 6 : 4;
+          ctx.beginPath();
+          ctx.roundRect ? ctx.roundRect(bx, by, boxSize, boxSize, 20) : ctx.rect(bx, by, boxSize, boxSize);
+          ctx.fill();
+          ctx.stroke();
+
+          // Draw pips inside the badge
+          drawPips(ctx, stampedDots, bx + boxSize / 2, by + boxSize / 2, boxSize * 0.84, cellDef.isTarget ? '#b45309' : '#0f172a');
+        } else {
+          // Unvisited numbered cell: big centered label
+          ctx.fillStyle = cellDef.textColor;
+          ctx.font = '800 112px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(cellDef.label, size / 2, size / 2 + 6);
+        }
+      }
+
+      // =========================================================================
+      // 4. THREE.JS SCENE SETUP
+      // =========================================================================
+      let scene, camera, renderer, controls;
+      let dieMesh, dieMaterials = [];
+      let pivotGroup;
+      let targetGlowRing;
+      const cellVisuals = new Map(); // key: "col,row" -> { canvas, texture, mesh, def }
+
+      // State
+      let currentStep = 0;
+      let maxVisitedStep = 0;
+      let isAnimating = false;
+      let isPlaying = false;
+      let isTransparent = false;
+      let playTimer = null;
+      let rollDurationMs = 520; // O'rtacha
+
+      // Animation state
+      let animData = null;
+
+      function initThree() {
+        const container = document.getElementById('canvasContainer');
+        const width = container.clientWidth || 600;
+        const height = container.clientHeight || 480;
+
+        scene = new THREE.Scene();
+        scene.background = new THREE.Color(0xf8fafc);
+
+        camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 100);
+        camera.position.set(3.2, 4.9, 5.2);
+
+        renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+        renderer.setSize(width, height);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        container.appendChild(renderer.domElement);
+
+        // OrbitControls
+        controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.08;
+        controls.target.set(0, 0.2, 0.1);
+        controls.minDistance = 3.2;
+        controls.maxDistance = 14;
+        controls.maxPolarAngle = Math.PI / 2 - 0.05;
+        controls.update();
+
+        // Lighting
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.72);
+        scene.add(ambientLight);
+
+        const dirLight = new THREE.DirectionalLight(0xffffff, 0.65);
+        dirLight.position.set(4.5, 9, 5.5);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.width = 1024;
+        dirLight.shadow.mapSize.height = 1024;
+        dirLight.shadow.camera.near = 1;
+        dirLight.shadow.camera.far = 22;
+        const d = 4;
+        dirLight.shadow.camera.left = -d;
+        dirLight.shadow.camera.right = d;
+        dirLight.shadow.camera.top = d;
+        dirLight.shadow.camera.bottom = -d;
+        dirLight.shadow.bias = -0.001;
+        scene.add(dirLight);
+
+        const fillLight = new THREE.DirectionalLight(0xe0e7ff, 0.28);
+        fillLight.position.set(-5, 4, -4);
+        scene.add(fillLight);
+
+        // Soft classroom table base plane
+        const baseGeo = new THREE.PlaneGeometry(18, 18);
+        const baseMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.95 });
+        const baseMesh = new THREE.Mesh(baseGeo, baseMat);
+        baseMesh.rotation.x = -Math.PI / 2;
+        baseMesh.position.y = -0.06;
+        baseMesh.receiveShadow = true;
+        scene.add(baseMesh);
+
+        // Subtle grid helper under the board
+        const gridHelper = new THREE.GridHelper(10, 10, 0xe2e8f0, 0xe2e8f0);
+        gridHelper.position.y = -0.055;
+        scene.add(gridHelper);
+
+        // Build the 9 path cells
+        const tileGeo = new THREE.BoxGeometry(1, 0.06, 1);
+        const sideMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.7 });
+
+        for (const def of CELL_DEFS) {
+          const canvas = document.createElement('canvas');
+          canvas.width = 256;
+          canvas.height = 256;
+          drawCellCanvas(canvas, def, null, false);
+
+          const tex = new THREE.CanvasTexture(canvas);
+          tex.anisotropy = 4;
+
+          const topMat = new THREE.MeshStandardMaterial({
+            map: tex,
+            roughness: 0.55,
+            metalness: 0.05
+          });
+
+          const materials = [sideMat, sideMat, topMat, sideMat, sideMat, sideMat];
+          const mesh = new THREE.Mesh(tileGeo, materials);
+          const pos = gridToWorld(def.col, def.row);
+          mesh.position.set(pos.x, -0.03, pos.z);
+          mesh.receiveShadow = true;
+          scene.add(mesh);
+
+          cellVisuals.set(`${def.col},${def.row}`, { canvas, texture: tex, mesh, def });
+        }
+
+        // Golden glow ring for Target Cell (col=0, row=2, Cell 6)
+        const targetPos = gridToWorld(0, 2);
+        const ringGeo = new THREE.RingGeometry(0.46, 0.58, 4);
+        const ringMat = new THREE.MeshBasicMaterial({
+          color: 0xf59e0b,
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: 0.9
+        });
+        targetGlowRing = new THREE.Mesh(ringGeo, ringMat);
+        targetGlowRing.rotation.x = -Math.PI / 2;
+        targetGlowRing.rotation.z = Math.PI / 4;
+        targetGlowRing.position.set(targetPos.x, 0.012, targetPos.z);
+        targetGlowRing.visible = false;
+        scene.add(targetGlowRing);
+
+        // Build the 3D Die
+        // Material index order: [0: +X (Right=2), 1: -X (Left=5), 2: +Y (Top=6), 3: -Y (Bottom=1), 4: +Z (Front=3), 5: -Z (Back=4)]
+        const faceValues = [
+          INITIAL_FACES.right,
+          INITIAL_FACES.left,
+          INITIAL_FACES.top,
+          INITIAL_FACES.bottom,
+          INITIAL_FACES.front,
+          INITIAL_FACES.back
+        ];
+
+        dieMaterials = faceValues.map(val => new THREE.MeshStandardMaterial({
+          map: createDieFaceTexture(val),
+          roughness: 0.25,
+          metalness: 0.05,
+          transparent: false,
+          opacity: 1.0
+        }));
+
+        const dieGeo = new THREE.BoxGeometry(1, 1, 1);
+        dieMesh = new THREE.Mesh(dieGeo, dieMaterials);
+        dieMesh.castShadow = true;
+        dieMesh.receiveShadow = true;
+
+        const startPos = gridToWorld(PATH[0].col, PATH[0].row);
+        dieMesh.position.set(startPos.x, 0.5, startPos.z);
+        dieMesh.quaternion.copy(STEP_QUATERNIONS[0]);
+        scene.add(dieMesh);
+
+        // Pivot group for true edge-pivoting roll
+        pivotGroup = new THREE.Group();
+        scene.add(pivotGroup);
+
+        // Resize handler
+        window.addEventListener('resize', onWindowResize);
+      }
+
+      function onWindowResize() {
+        const container = document.getElementById('canvasContainer');
+        if (!container || !renderer || !camera) return;
+        const width = container.clientWidth;
+        const height = container.clientHeight;
+        if (width === 0 || height === 0) return;
+        camera.aspect = width / height;
+        camera.updateProjectionMatrix();
+        renderer.setSize(width, height);
+      }
+
+      // =========================================================================
+      // 5. TRUE EDGE-PIVOTING ROLL ANIMATION
+      // =========================================================================
+      function easeInOutCubic(t) {
+        return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      }
+
+      function startRoll(fromStep, toStep) {
+        if (isAnimating || fromStep === toStep) return;
+        if (toStep < 0 || toStep >= PATH.length) return;
+
+        const cellA = PATH[fromStep];
+        const cellB = PATH[toStep];
+        const posA = gridToWorld(cellA.col, cellA.row);
+        const posB = gridToWorld(cellB.col, cellB.row);
+
+        const dx = cellB.col - cellA.col;
+        const dz = cellB.row - cellA.row;
+        const { axis, angle } = getRollAxisAndAngle(dx, dz);
+
+        // Position pivot at exact bottom shared edge between cell A and cell B
+        pivotGroup.position.set((posA.x + posB.x) / 2, 0, (posA.z + posB.z) / 2);
+        pivotGroup.rotation.set(0, 0, 0);
+        pivotGroup.updateMatrixWorld(true);
+
+        // Attach die to pivot while preserving world transform
+        pivotGroup.attach(dieMesh);
+
+        isAnimating = true;
+        animData = {
+          fromStep,
+          toStep,
+          axis,
+          targetAngle: angle,
+          startTime: performance.now(),
+          duration: rollDurationMs
+        };
+
+        updateButtons();
+      }
+
+      function finishRoll() {
+        const { toStep } = animData;
+        const cellB = PATH[toStep];
+        const posB = gridToWorld(cellB.col, cellB.row);
+
+        // Detach back to scene and snap to exact coordinates & orthogonal quaternion
+        scene.attach(dieMesh);
+        dieMesh.position.set(posB.x, 0.5, posB.z);
+        dieMesh.quaternion.copy(STEP_QUATERNIONS[toStep]);
+
+        pivotGroup.rotation.set(0, 0, 0);
+
+        currentStep = toStep;
+        if (currentStep > maxVisitedStep) {
+          maxVisitedStep = currentStep;
+        }
+
+        isAnimating = false;
+        animData = null;
+
+        refreshBoardImprints();
+        updateUI();
+
+        // Continue auto-play if active
+        if (isPlaying) {
+          if (currentStep < PATH.length - 1) {
+            playTimer = setTimeout(() => {
+              if (isPlaying && !isAnimating) {
+                startRoll(currentStep, currentStep + 1);
+              }
+            }, 220);
+          } else {
+            stopPlay();
+          }
+        }
+      }
+
+      function refreshBoardImprints() {
+        const targetReached = maxVisitedStep >= 3;
+        targetGlowRing.visible = targetReached;
+
+        // Reset all numbered cells, then stamp up to maxVisitedStep
+        for (const [key, item] of cellVisuals.entries()) {
+          if (item.def.initialDots !== null) continue;
+          // Find if this cell was visited in steps 0..maxVisitedStep
+          let stamped = null;
+          for (let s = 0; s <= maxVisitedStep; s++) {
+            if (PATH[s].col === item.def.col && PATH[s].row === item.def.row) {
+              stamped = STEP_FACES[s].bottom;
+              break;
+            }
+          }
+          drawCellCanvas(item.canvas, item.def, stamped, targetReached);
+          item.texture.needsUpdate = true;
+        }
+      }
+
+      // =========================================================================
+      // 6. UI UPDATES & CONTROLS
+      // =========================================================================
+      function updateButtons() {
+        const btnPrev = document.getElementById('btnPrev');
+        const btnNext = document.getElementById('btnNext');
+        const btnPlay = document.getElementById('btnPlay');
+
+        btnPrev.disabled = isAnimating || currentStep <= 0;
+        btnNext.disabled = isAnimating || currentStep >= PATH.length - 1;
+
+        if (isPlaying) {
+          btnPlay.textContent = '⏸ Pauza';
+          btnPlay.classList.remove('bg-emerald-600', 'hover:bg-emerald-700');
+          btnPlay.classList.add('bg-rose-600', 'hover:bg-rose-700');
+        } else {
+          btnPlay.textContent = '▶ Ijro etish';
+          btnPlay.classList.remove('bg-rose-600', 'hover:bg-rose-700');
+          btnPlay.classList.add('bg-emerald-600', 'hover:bg-emerald-700');
+        }
+      }
+
+      function updateUI() {
+        const faces = STEP_FACES[currentStep];
+        const cellDef = getCellDef(PATH[currentStep].col, PATH[currentStep].row);
+
+        // Step badge & current cell label
+        document.getElementById('stepBadge').textContent = `Qadam: ${currentStep} / ${PATH.length - 1}`;
+        document.getElementById('currentCellLabel').textContent = cellDef ? cellDef.name : '';
+
+        // 6-face net indicator
+        document.getElementById('faceTop').textContent = faces.top;
+        document.getElementById('faceBottom').textContent = faces.bottom;
+        document.getElementById('faceLeft').textContent = faces.left;
+        document.getElementById('faceRight').textContent = faces.right;
+        document.getElementById('faceBack').textContent = faces.back;
+        document.getElementById('faceFront').textContent = faces.front;
+
+        // Show target answer banner when Step 3 (Cell 6, Yellow) is reached
+        const banner = document.getElementById('answerBanner');
+        if (maxVisitedStep >= 3) {
+          banner.classList.remove('hidden');
+        } else {
+          banner.classList.add('hidden');
+        }
+
+        // Update progress log table
+        const tbody = document.getElementById('logTableBody');
+        tbody.innerHTML = '';
+        for (let s = 0; s <= maxVisitedStep; s++) {
+          const p = PATH[s];
+          const def = getCellDef(p.col, p.row);
+          const bot = STEP_FACES[s].bottom;
+          const isCurrent = s === currentStep;
+          const isTarget = Boolean(p.isTarget);
+
+          const tr = document.createElement('tr');
+          if (isTarget) {
+            tr.className = 'bg-amber-50 font-semibold';
+          } else if (isCurrent) {
+            tr.className = 'bg-indigo-50/70 font-semibold';
+          } else {
+            tr.className = 'bg-white';
+          }
+
+          tr.innerHTML = `
+            <td class="py-2 px-2.5 text-slate-600">${s} <span class="text-[10px] text-slate-400">(${p.dirText})</span></td>
+            <td class="py-2 px-2.5 text-slate-800 flex items-center gap-1.5">
+              <span class="w-3 h-3 rounded-sm border border-slate-400 inline-block shrink-0" style="background:${def.color}"></span>
+              <span>${def.name}</span>
+            </td>
+            <td class="py-2 px-2.5 text-right">
+              <span class="inline-flex items-center justify-center w-6 h-6 rounded-lg text-xs font-extrabold ${isTarget ? 'bg-amber-400 text-amber-950' : 'bg-slate-100 text-slate-800'}">
+                ${bot}
+              </span>
+            </td>
+          `;
+          tbody.appendChild(tr);
+        }
+
+        updateButtons();
+      }
+
+      function stopPlay() {
+        isPlaying = false;
+        if (playTimer) {
+          clearTimeout(playTimer);
+          playTimer = null;
+        }
+        updateButtons();
+      }
+
+      function resetSimulation() {
+        stopPlay();
+        if (isAnimating && animData) {
+          scene.attach(dieMesh);
+          pivotGroup.rotation.set(0, 0, 0);
+          isAnimating = false;
+          animData = null;
+        }
+        currentStep = 0;
+        maxVisitedStep = 0;
+
+        const startPos = gridToWorld(PATH[0].col, PATH[0].row);
+        dieMesh.position.set(startPos.x, 0.5, startPos.z);
+        dieMesh.quaternion.copy(STEP_QUATERNIONS[0]);
+
+        refreshBoardImprints();
+        updateUI();
+      }
+
+      function setCameraView(mode) {
+        if (mode === 'top') {
+          camera.position.set(0, 6.8, 0.01);
+          controls.target.set(0, 0, 0);
+        } else {
+          camera.position.set(3.2, 4.9, 5.2);
+          controls.target.set(0, 0.2, 0.1);
+        }
+        controls.update();
+      }
+
+      function toggleTransparent() {
+        isTransparent = !isTransparent;
+        for (const mat of dieMaterials) {
+          mat.transparent = isTransparent;
+          mat.opacity = isTransparent ? 0.52 : 1.0;
+          mat.depthWrite = !isTransparent;
+          mat.needsUpdate = true;
+        }
+        const btn = document.getElementById('btnTransparent');
+        const dot = document.getElementById('transparentDot');
+        btn.setAttribute('aria-pressed', String(isTransparent));
+        if (isTransparent) {
+          btn.classList.add('border-amber-400', 'bg-amber-50', 'text-amber-900');
+          dot.classList.remove('bg-slate-300');
+          dot.classList.add('bg-amber-500');
+        } else {
+          btn.classList.remove('border-amber-400', 'bg-amber-50', 'text-amber-900');
+          dot.classList.remove('bg-amber-500');
+          dot.classList.add('bg-slate-300');
+        }
+      }
+
+      function bindEvents() {
+        document.getElementById('btnNext').addEventListener('click', () => {
+          stopPlay();
+          if (currentStep < PATH.length - 1) {
+            startRoll(currentStep, currentStep + 1);
+          }
+        });
+
+        document.getElementById('btnPrev').addEventListener('click', () => {
+          stopPlay();
+          if (currentStep > 0) {
+            startRoll(currentStep, currentStep - 1);
+          }
+        });
+
+        document.getElementById('btnPlay').addEventListener('click', () => {
+          if (isPlaying) {
+            stopPlay();
+          } else {
+            if (currentStep >= PATH.length - 1) {
+              resetSimulation();
+            }
+            isPlaying = true;
+            updateButtons();
+            if (!isAnimating) {
+              startRoll(currentStep, currentStep + 1);
+            }
+          }
+        });
+
+        document.getElementById('btnReset').addEventListener('click', resetSimulation);
+        document.getElementById('btnView3D').addEventListener('click', () => setCameraView('3d'));
+        document.getElementById('btnViewTop').addEventListener('click', () => setCameraView('top'));
+        document.getElementById('btnTransparent').addEventListener('click', toggleTransparent);
+
+        // Speed selector
+        const speedMap = { slow: 900, medium: 520, fast: 250 };
+        const speedBtns = document.querySelectorAll('.speed-btn');
+        speedBtns.forEach(btn => {
+          btn.addEventListener('click', () => {
+            const sp = btn.getAttribute('data-speed');
+            rollDurationMs = speedMap[sp] || 520;
+            speedBtns.forEach(b => {
+              b.classList.remove('bg-white', 'text-indigo-700', 'shadow-sm');
+              b.classList.add('text-slate-600');
+            });
+            btn.classList.add('bg-white', 'text-indigo-700', 'shadow-sm');
+            btn.classList.remove('text-slate-600');
+          });
+        });
+      }
+
+      // =========================================================================
+      // 7. ANIMATION LOOP
+      // =========================================================================
+      function animate(now) {
+        requestAnimationFrame(animate);
+
+        if (isAnimating && animData) {
+          const elapsed = now - animData.startTime;
+          const t = Math.min(elapsed / animData.duration, 1);
+          const eased = easeInOutCubic(t);
+
+          pivotGroup.setRotationFromAxisAngle(animData.axis, animData.targetAngle * eased);
+
+          if (t >= 1) {
+            finishRoll();
+          }
+        }
+
+        // Subtle pulse on target golden ring
+        if (targetGlowRing && targetGlowRing.visible) {
+          const pulse = 1 + Math.sin(now * 0.005) * 0.06;
+          targetGlowRing.scale.set(pulse, pulse, 1);
+        }
+
+        if (controls) controls.update();
+        if (renderer && scene && camera) renderer.render(scene, camera);
+      }
+
+      // Start everything on window load
+      window.onload = function () {
+        initThree();
+        bindEvents();
+        updateUI();
+        requestAnimationFrame(animate);
+      };
+    })();
+  </script>
+</body>
+</html>
